@@ -1,0 +1,71 @@
+name: Engine Failure Prediction Deployment Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "deployment/**"
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-deployment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deployment dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r deployment/requirements.txt
+
+      - name: Validate deployment files
+        run: |
+          test -f deployment/engine_condition_model.pkl
+          test -f deployment/model_metadata.json
+          test -f deployment/app.py
+          test -f deployment/requirements.txt
+
+      - name: Run model smoke test
+        run: |
+          python - <<'PY'
+          import json
+          import joblib
+          import pandas as pd
+
+          model = joblib.load("deployment/engine_condition_model.pkl")
+          with open("deployment/model_metadata.json", "r", encoding="utf-8") as f:
+              metadata = json.load(f)
+
+          features = metadata["features"]
+          sample = pd.DataFrame([{
+              "Engine rpm": 800,
+              "Lub oil pressure": 3.2,
+              "Fuel pressure": 6.5,
+              "Coolant pressure": 2.3,
+              "lub oil temp": 77.0,
+              "Coolant temp": 78.0
+          }])[features]
+
+          prediction = int(model.predict(sample)[0])
+          probability = float(model.predict_proba(sample)[0, 1])
+
+          assert prediction in (0, 1)
+          assert 0 <= probability <= 1
+
+          print("Prediction:", prediction)
+          print("Maintenance probability:", probability)
+          print("Deployment smoke test passed.")
+          PY
+
+      - name: Validate Streamlit syntax
+        run: python -m py_compile deployment/app.py

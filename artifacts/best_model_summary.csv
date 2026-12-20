@@ -1,0 +1,2 @@
+Selected Model,Selection Criterion,Best CV F1 Score,Best Parameters,Test Accuracy,Test Precision,Test Recall,Test F1 Score,True Negatives,False Positives,False Negatives,True Positives,False Alarm Rate,Maintenance Recall
+AdaBoost,Highest 3-fold cross-validated weighted F1,0.6482184409974118,"{'algorithm': 'deprecated', 'estimator': None, 'learning_rate': 1.0, 'n_estimators': 150, 'random_state': 42}",0.6565139493217302,0.6402617193156691,0.6565139493217302,0.6391898584605706,548,896,446,2017,0.6204986149584487,0.8189200162403573

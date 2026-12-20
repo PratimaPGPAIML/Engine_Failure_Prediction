@@ -1,0 +1,36 @@
+{
+    "project": "Engine Failure Prediction",
+    "model_name": "AdaBoost",
+    "model_file": "engine_condition_model.pkl",
+    "target_column": "Engine Condition",
+    "target_mapping": {
+        "0": "Normal Operation",
+        "1": "Requires Maintenance"
+    },
+    "features": [
+        "Engine rpm",
+        "Lub oil pressure",
+        "Fuel pressure",
+        "Coolant pressure",
+        "lub oil temp",
+        "Coolant temp"
+    ],
+    "classification_threshold": 0.5,
+    "selection_metric": "3-fold Stratified Cross-Validated Weighted F1",
+    "cross_validated_weighted_f1": 0.6482184409974118,
+    "test_metrics": {
+        "accuracy": 0.6565139493217302,
+        "weighted_f1": 0.6391898584605706,
+        "maintenance_precision": 0.6924133196017851,
+        "maintenance_recall": 0.8189200162403573,
+        "roc_auc": 0.703,
+        "pr_auc": 0.803
+    },
+    "confusion_matrix": {
+        "true_negative": 548,
+        "false_positive": 896,
+        "false_negative": 446,
+        "true_positive": 2017
+    },
+    "created_at": "2026-12-20T17:08:58.100842"
+}
