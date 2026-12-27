@@ -1,7 +1,38 @@
 {
+    "project": "Engine Failure Prediction",
     "model_name": "Gradient Boosting",
-    "model_type": "GradientBoostingClassifier",
+    "model_file": "engine_condition_model.pkl",
+    "target_column": "Engine Condition",
+    "target_mapping": {
+        "0": "Normal Operation",
+        "1": "Requires Maintenance"
+    },
+    "features": [
+        "Engine rpm",
+        "Lub oil pressure",
+        "Fuel pressure",
+        "Coolant pressure",
+        "lub oil temp",
+        "Coolant temp"
+    ],
+    "classification_threshold": 0.5,
     "selection_metric": "3-fold Stratified Cross-Validated Weighted F1",
-    "cv_weighted_f1": 0.653026,
-    "classification_threshold": 0.5
+    "cross_validated_weighted_f1": 0.6530261453075853,
+    "best_parameters": {
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "n_estimators": 100
+    },
+    "test_metrics": {
+        "accuracy": 0.6647043767596621,
+        "weighted_f1": 0.6427105885077777,
+        "maintenance_precision": 0.691974691974692,
+        "maintenance_recall": 0.8436865611043443,
+        "roc_auc": 0.7034893431090387,
+        "pr_auc": 0.8033597013200695,
+        "true_negative": 519,
+        "false_positive": 925,
+        "false_negative": 385,
+        "true_positive": 2078
+    }
 }
