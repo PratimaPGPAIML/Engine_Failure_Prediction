@@ -55,6 +55,21 @@ if type(model).__name__ != "GradientBoostingClassifier":
     st.stop()
 
 # ============================================================
+# CLASSIFICATION THRESHOLD
+# ============================================================
+
+# Current operating threshold based on the project's
+# threshold analysis.
+#
+# Threshold analysis evaluated 0.40, 0.50 and 0.70.
+# The current deployment uses 0.50 as the operating threshold.
+#
+# This threshold is a business decision-support parameter
+# and is not claimed to be universally optimal.
+
+CLASSIFICATION_THRESHOLD = 0.50
+
+# ============================================================
 # MODEL INFORMATION
 # ============================================================
 
@@ -65,9 +80,44 @@ st.markdown(
     **Model:** Gradient Boosting  
     **Model Type:** GradientBoostingClassifier  
     **Selection Metric:** 3-fold Stratified Cross-Validated Weighted F1  
-    **Cross-Validated Weighted F1:** 0.653026
+    **Cross-Validated Weighted F1:** 0.653026  
+    **Classification Threshold:** 0.50
     """
 )
+
+# ============================================================
+# THRESHOLD EXPLANATION
+# ============================================================
+
+with st.expander("Understanding the Classification Threshold"):
+
+    st.write(
+        """
+        The current operating classification threshold is **0.50**.
+
+        The model first calculates the probability that the engine
+        requires maintenance.
+
+        - If the maintenance probability is **greater than or equal
+          to 0.50**, the engine is classified as **Requires Maintenance**.
+        - If the maintenance probability is **below 0.50**, the engine
+          is classified as **Normal Operation**.
+
+        The threshold is an operating decision and is not necessarily
+        the universally optimal threshold for every maintenance
+        environment.
+        """
+    )
+
+    st.write(
+        """
+        The project evaluated thresholds of 0.40, 0.50 and 0.70.
+        The appropriate operating threshold should ultimately consider
+        missed maintenance-required engines, unnecessary inspections,
+        engine criticality, operational risk, technician capacity and
+        the consequences of equipment downtime.
+        """
+    )
 
 # ============================================================
 # INPUT SECTION
@@ -173,16 +223,40 @@ with st.expander("View Entered Sensor Values"):
 
 if st.button("Predict Engine Condition", type="primary"):
 
-    # Generate prediction
-    prediction = model.predict(input_data)[0]
+    # --------------------------------------------------------
+    # GENERATE PREDICTED PROBABILITIES
+    # --------------------------------------------------------
 
-    # Generate probability
     probabilities = model.predict_proba(input_data)[0]
 
-    maintenance_probability = probabilities[1]
     normal_probability = probabilities[0]
+    maintenance_probability = probabilities[1]
+
+    # --------------------------------------------------------
+    # APPLY EXPLICIT CLASSIFICATION THRESHOLD
+    # --------------------------------------------------------
+
+    prediction = (
+        1
+        if maintenance_probability >= CLASSIFICATION_THRESHOLD
+        else 0
+    )
 
     st.subheader("Prediction Result")
+
+    # --------------------------------------------------------
+    # DISPLAY THRESHOLD AND PROBABILITY
+    # --------------------------------------------------------
+
+    st.metric(
+        "Probability of Requiring Maintenance",
+        f"{maintenance_probability:.1%}"
+    )
+
+    st.metric(
+        "Classification Threshold",
+        f"{CLASSIFICATION_THRESHOLD:.2f}"
+    )
 
     # --------------------------------------------------------
     # NORMAL OPERATION
@@ -193,18 +267,15 @@ if st.button("Predict Engine Condition", type="primary"):
         st.success("✅ NORMAL OPERATION")
 
         st.write(
-            f"The model predicts that the engine is currently "
-            f"operating normally."
+            """
+            The predicted probability of requiring maintenance is
+            below the current classification threshold.
+            """
         )
 
         st.metric(
             "Probability of Normal Operation",
             f"{normal_probability:.1%}"
-        )
-
-        st.metric(
-            "Probability of Requiring Maintenance",
-            f"{maintenance_probability:.1%}"
         )
 
     # --------------------------------------------------------
@@ -213,16 +284,13 @@ if st.button("Predict Engine Condition", type="primary"):
 
     else:
 
-        st.warning("⚠️ MAINTENANCE MAY BE REQUIRED")
+        st.warning("⚠️ MAINTENANCE REQUIRED")
 
         st.write(
-            f"The model predicts that the engine may require "
-            f"maintenance or further inspection."
-        )
-
-        st.metric(
-            "Probability of Requiring Maintenance",
-            f"{maintenance_probability:.1%}"
+            """
+            The predicted probability of requiring maintenance is
+            at or above the current classification threshold.
+            """
         )
 
         st.metric(
@@ -241,7 +309,47 @@ if st.button("Predict Engine Condition", type="primary"):
         inspection and early intervention. It should be combined
         with engineering judgement and other operational information
         before any maintenance decision is made.
+
+        The classification threshold is an operating parameter.
+        Its final business suitability should be reviewed against
+        maintenance costs, false alarms, missed failures, engine
+        criticality and inspection capacity.
         """
+    )
+
+# ============================================================
+# THRESHOLD ANALYSIS REFERENCE
+# ============================================================
+
+with st.expander("Threshold Analysis — Project Reference"):
+
+    threshold_data = pd.DataFrame(
+        {
+            "Threshold": [0.40, 0.50, 0.70],
+            "Precision": ["65.97%", "69.20%", "81.13%"],
+            "Recall": ["95.25%", "84.37%", "47.83%"],
+            "Miss Rate": ["4.75%", "15.63%", "52.17%"],
+            "False Alarm Rate": [
+                "83.80%",
+                "64.06%",
+                "18.98%"
+            ]
+        }
+    )
+
+    st.write(
+        """
+        The project evaluated three illustrative classification
+        thresholds on the untouched test set. This analysis is a
+        business decision-support exercise rather than a model
+        reselection exercise.
+        """
+    )
+
+    st.dataframe(
+        threshold_data,
+        use_container_width=True,
+        hide_index=True
     )
 
 # ============================================================
