@@ -1,0 +1,143 @@
+name: Engine Failure Prediction ML Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "scripts/**"
+      - "deployment/**"
+      - ".github/workflows/**"
+      - "*.ipynb"
+  pull_request:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "scripts/**"
+      - "deployment/**"
+      - ".github/workflows/**"
+      - "*.ipynb"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r deployment/requirements.txt
+
+      - name: Prepare and validate train/test data
+        run: |
+          python scripts/prepare_data.py --input data/engine_data.csv --output workflow_data
+
+      - name: Upload train/test workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: train-test-data
+          path: workflow_data/
+
+  train-model:
+    needs: prepare-data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r deployment/requirements.txt
+
+      - name: Download train/test workflow artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: train-test-data
+          path: workflow_data
+
+      - name: Train, tune and evaluate models
+        run: |
+          python scripts/train_model.py
+
+      - name: Upload best model and experiment artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: |
+            deployment/engine_condition_model.pkl
+            deployment/model_metadata.json
+            artifacts/github_actions_experiment_log.csv
+            artifacts/github_actions_best_model_summary.csv
+
+  validate-and-commit:
+    needs: train-model
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download trained model artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+          path: .
+
+      - name: Validate model and Streamlit application
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r deployment/requirements.txt
+          python - <<'PY'
+          import json
+          import joblib
+          import pandas as pd
+
+          model = joblib.load("deployment/engine_condition_model.pkl")
+          with open("deployment/model_metadata.json", "r", encoding="utf-8") as f:
+              metadata = json.load(f)
+
+          features = metadata["features"]
+          assert len(features) == 6
+          sample = pd.DataFrame([{
+              "Engine rpm": 800,
+              "Lub oil pressure": 3.2,
+              "Fuel pressure": 6.5,
+              "Coolant pressure": 2.3,
+              "lub oil temp": 77.0,
+              "Coolant temp": 78.0
+          }])[features]
+
+          prediction = int(model.predict(sample)[0])
+          probability = float(model.predict_proba(sample)[0, 1])
+          assert prediction in (0, 1)
+          assert 0.0 <= probability <= 1.0
+          print("Model smoke test passed:", prediction, probability)
+          PY
+          python -m py_compile deployment/app.py
+
+      - name: Commit updated model and metrics
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deployment/engine_condition_model.pkl deployment/model_metadata.json artifacts/github_actions_experiment_log.csv artifacts/github_actions_best_model_summary.csv
+          git diff --cached --quiet || git commit -m "Update trained model and metrics [skip ci]"
+          git push origin HEAD:main
